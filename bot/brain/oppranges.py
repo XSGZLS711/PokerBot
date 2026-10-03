@@ -34,10 +34,15 @@ def preflop_actions(history):
     return out
 
 
-def preflop_band(v, seat, stats, acts=None):
-    """(lo, hi) preflop percentile band for an opponent, widened for how loosely real bots pick hands."""
+def preflop_band(v, seat, stats, acts=None, widen=True):
+    """(lo, hi) preflop percentile band for an opponent.
+
+    With widen=True (used to sample his possible hands) the band is widened for how loosely real
+    bots pick hands. With widen=False it is the plain stats-based range, which is what our own
+    call/3-bet thresholds were calibrated against.
+    """
     lo, hi = _raw_band(v, seat, stats, acts)
-    if hi < 1.0:
+    if widen and hi < 1.0:
         hi = min(1.0, hi * P["band_widen"] + (P["band_widen"] - 1.0) * 0.03)
     return lo, hi
 

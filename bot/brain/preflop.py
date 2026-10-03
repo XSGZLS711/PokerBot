@@ -105,7 +105,7 @@ def _facing_raise(v, tracker, rng, n_rows, pct, acts, raises, aggression):
             callers_since += 1
 
     stats = tracker.stats[v.players[last_raiser]]
-    _, range_hi = preflop_band(v, last_raiser, stats, acts)
+    _, range_hi = preflop_band(v, last_raiser, stats, acts, widen=False)
     stack_total = v.my_stack + v.my_bet
     big = v.to_call >= 0.2 * stack_total
 

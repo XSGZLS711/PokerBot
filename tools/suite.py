@@ -37,6 +37,9 @@ TABLES = {
     "P real-8": [O("tag"), O("tag"), O("tag"), O("tag"), O("chartbot"), O("chartbot"), O("supernit")],
     "Q clone-8": [O("field_std")] * 4 + [O("field_tight")] * 2 + [O("field_loose")],
     "R clone-5": [O("field_std"), O("field_std"), O("field_tight"), O("field_loose")],
+    "S top-bot-8": [O("jongwonlike"), O("field_std"), O("field_std"), O("field_std"), O("field_tight"), O("field_tight"), O("field_loose")],
+    "T ladder-8": [O("bot_radishv2"), O("bot_tungbot"), O("bot_jongwon"), O("bot_merch_where"), O("bot_dan_negreanu_o"), O("bot_catherine"), O("bot_the_GOON")],
+    "U ladder-8b": [O("bot_guaguanco"), O("bot_Phil_Ivey_GOAT"), O("bot_jongwon"), O("bot_radishv2"), O("bot_catherine"), O("bot_tungbot"), O("bot_dan_negreanu_o")],
     "J wild-6": [O("maniac"), O("bluffer"), O("eqaggr"), O("lag"), "house:random"],
 }
 

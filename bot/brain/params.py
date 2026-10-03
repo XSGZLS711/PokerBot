@@ -28,7 +28,7 @@ P = {
     "real_oop": 0.90,     # ... out of position
     "margin_rel": 0.025,  # raise must beat passive play by this fraction of the pot ...
     "margin_abs": 0.4,    # ... plus this many chips
-    "raise_bet_pen": 0.0, # extra margin (fraction of pot) a raise over someone's bet must beat calling by
+    "raise_bet_pen": 0.25, # extra margin (fraction of pot) a raise over someone's bet must beat calling by
     "bluff_mult": 2.5,    # margin multiplier when equity < 0.30
     "fold_trust": 0.6,    # pessimistic scaling of opponents' fold rates
     "agg_fold": 0.6,      # fold-rate scale for an opponent who already bet this street

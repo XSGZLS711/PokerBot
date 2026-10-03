@@ -19,22 +19,24 @@ from .ranges import COMBO_PCT
 class Pool:
     """A weighted-by-repetition set of possible holdings for one opponent."""
 
-    __slots__ = ("combos", "q")
+    __slots__ = ("combos", "q", "pct")
 
-    def __init__(self, combos, q):
+    def __init__(self, combos, q, pct):
         self.combos = combos  # int array of combo ids
-        self.q = q  # strength percentile in (0, 1), 1 = strongest
+        self.q = q  # strength percentile within this pool, 1 = strongest
+        self.pct = pct  # absolute strength: percentile of the made hand among ALL hands on this board
 
 
 class Sim:
     """Raw results of one simulation: scores for hero and each opponent."""
 
-    __slots__ = ("hero", "opp", "q", "n", "k")
+    __slots__ = ("hero", "opp", "q", "pct", "n", "k")
 
-    def __init__(self, hero, opp, q):
+    def __init__(self, hero, opp, q, pct):
         self.hero = hero  # (n,) hero hand score
         self.opp = opp  # (n, k) opponent hand scores
-        self.q = q  # (n, k) opponent strength percentile now
+        self.q = q  # (n, k) opponent strength percentile within his pool
+        self.pct = pct  # (n, k) opponent absolute made-hand percentile on the current board
         self.n, self.k = opp.shape
 
 
@@ -59,6 +61,18 @@ def _equity_proxy(rng, combos, board, runouts):
     return win.reshape(m, runouts).mean(axis=1)
 
 
+def _absolute_percentile(free, cand, board):
+    """Made-hand percentile of each candidate among every live combo on this board (0..1)."""
+    live = np.flatnonzero(free)
+    b = np.tile(np.asarray(board), (len(live), 1))
+    everyone = np.sort(evaluate(np.concatenate([np.stack([COMBO_A[live], COMBO_B[live]], axis=1), b], axis=1)))
+    mine = evaluate(np.concatenate([np.stack([COMBO_A[cand], COMBO_B[cand]], axis=1),
+                                    np.tile(np.asarray(board), (len(cand), 1))], axis=1))
+    below = np.searchsorted(everyone, mine, side="left")
+    upto = np.searchsorted(everyone, mine, side="right")
+    return (below + upto) / 2.0 / len(everyone)
+
+
 def build_pool(rng, dead, board, lo, hi, keep, sample=260, runouts=8, skip=0.0):
     """Pool for one opponent.
 
@@ -76,6 +90,7 @@ def build_pool(rng, dead, board, lo, hi, keep, sample=260, runouts=8, skip=0.0):
         cand = rng.choice(cand, sample, replace=False)
 
     nb = len(board)
+    abs_pct = 1.0 - COMBO_PCT[cand] if nb == 0 else _absolute_percentile(free, cand, board)
     if nb == 0:
         strength = -COMBO_PCT[cand]
     elif nb == 5:
@@ -95,7 +110,7 @@ def build_pool(rng, dead, board, lo, hi, keep, sample=260, runouts=8, skip=0.0):
     order = np.argsort(-strength)[n_skip:n_skip + n_keep]  # strongest first, after the cap
     combos = cand[order]
     q = 1.0 - (np.arange(n_keep) + 0.5) / n_keep  # strongest -> near 1
-    return Pool(combos, q)
+    return Pool(combos, q, abs_pct[order])
 
 
 def simulate(rng, hero, board, pools, n_rows):
@@ -109,6 +124,7 @@ def simulate(rng, hero, board, pools, n_rows):
     picks = [rng.integers(0, len(p.combos), over) for p in pools]
     combos = [p.combos[ix] for p, ix in zip(pools, picks)]
     qs = [p.q[ix] for p, ix in zip(pools, picks)]
+    pcts = [p.pct[ix] for p, ix in zip(pools, picks)]
 
     masks = [COMBO_MASK[c] for c in combos]
     valid = np.ones(over, dtype=bool)
@@ -125,6 +141,7 @@ def simulate(rng, hero, board, pools, n_rows):
     opp_a = np.stack([COMBO_A[c[sel]] for c in combos], axis=1)  # (n, k)
     opp_b = np.stack([COMBO_B[c[sel]] for c in combos], axis=1)
     q = np.stack([x[sel] for x in qs], axis=1)
+    pct = np.stack([x[sel] for x in pcts], axis=1)
 
     if need > 0:
         keys = rng.random((n, 52))
@@ -148,7 +165,7 @@ def simulate(rng, hero, board, pools, n_rows):
     scores = evaluate(np.concatenate([hero_hands, opp_hands], axis=0))
     hero_score = scores[:n]
     opp_score = scores[n:].reshape(k, n).T  # (n, k)
-    return Sim(hero_score, opp_score, q)
+    return Sim(hero_score, opp_score, q, pct)
 
 
 def showdown_share(hero, opp, alive):

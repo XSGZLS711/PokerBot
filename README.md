@@ -15,6 +15,7 @@ game, duplicate deals). Rules and SDK docs: <https://docs.poker.monashcoding.com
 | `bot/brain/tracker.py` | Per-opponent stats (VPIP, open rate, fold-to-bet, …) built from the public action stream. |
 | `bot/brain/oppranges.py` | Turns stats + this hand's actions into a range for each opponent. |
 | `bot/brain/decide.py` | Expected value of fold / call / raise sizes from one batch of simulations. |
+| `bot/brain/response.py` | How real opponents fold/re-raise by bet size and hand strength, learned from recorded ladder games. |
 | `bot/brain/preflop.py`, `postflop.py` | Street logic. Preflop opens/defends from percentile ranges; re-raised pots and everything postflop go through the EV engine. |
 | `bot/brain/policy.py` | `Brain`: wires it all together, manages the clock, falls back safely on any error. |
 | `bot/brain/params.py` | Every tunable constant (override with `POKERBOT_TUNE="key=val,…"` for experiments). |
@@ -24,6 +25,7 @@ game, duplicate deals). Rules and SDK docs: <https://docs.poker.monashcoding.com
 | `tests/` | Evaluator correctness tests, tracker/range unit tests, decision scenario tests and a fuzz script. |
 | `data/replays/` | Recorded scrim games from the live ladder (all hole cards included) plus `manifest.json` (bot names per game). |
 | `tools/replay_*.py`, `calibrate.py`, `regret.py`, `band_coverage.py` | Learn from real games: per-bot stats, replay a game through the Brain, check the range model against the opponents' actual hands. |
+| `tools/profile_bot.py`, `tools/calibrate_called.py` | Reverse-engineer one bot's observed strategy (hole cards are in the replays); check equity when a raise is called. |
 | `tools/fit_field.py`, `opponents/fieldbot.py` | Fit a behavioural clone of the real field from the replays (`field_tight/std/loose.py`) to use as sparring partners. |
 | `notes/` | The competition docs and scaffold as downloaded. |
 
@@ -89,3 +91,10 @@ POKERBOT_DEBUG=1 .venv/bin/python tools/replay_brain.py data/replays/j97awjaz.js
 This is how the defaults in `bot/brain/params.py` (opponent priors, how wide ranges are, how bet size
 narrows them) were fitted: real opponents fold 84% to preflop raises, play ~20% of hands, bet 56% when
 checked to and fold ~47% to bets, and play looser hands than a "top X%" range suggests.
+
+## Lesson: change one thing, then compare our *own* behaviour to the field
+
+A change meant to make the *opponent model* more accurate (wider assumed ranges) silently doubled our own
+preflop calling/3-bet ranges, because the same range fed our thresholds (v2: fold-to-raise 85% -> 68%,
+7.8 showdowns/game vs 2.4, four losing scrims in a row). Fixed in v3. After any change, replay real games and
+compare our VPIP / fold-to-raise / raise-vs-bet with the field (`tools/replay_brain.py`, `tools/replay_stats.py`).

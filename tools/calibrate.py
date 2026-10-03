@@ -14,7 +14,7 @@ import sys
 from collections import defaultdict
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-sys.path.insert(0, os.path.join(ROOT, "bot"))
+sys.path.insert(0, os.environ.get("BOT_DIR") or os.path.join(ROOT, "bot"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import numpy as np  # noqa: E402
@@ -32,6 +32,7 @@ rng = np.random.default_rng(5)
 
 def true_equity(hero, board, opp_hands, n=600):
     """Hero's share against the opponents' actual hands over random board completions."""
+    board = np.asarray(board, dtype=np.int64)
     known = list(hero) + list(board) + [c for h in opp_hands for c in h]
     need = 5 - len(board)
     if need:
@@ -41,7 +42,7 @@ def true_equity(hero, board, opp_hands, n=600):
         full = np.concatenate([np.tile(board, (n, 1)), run], axis=1)
     else:
         n = 1
-        full = np.array([board])
+        full = board[None, :]
     mine = evaluate(np.concatenate([np.tile(hero, (n, 1)), full], axis=1))
     opp = np.stack([evaluate(np.concatenate([np.tile(h, (n, 1)), full], axis=1)) for h in opp_hands], axis=1)
     return float(showdown_share(mine, opp, np.ones(opp.shape, dtype=bool)).mean())

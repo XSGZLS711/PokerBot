@@ -18,16 +18,11 @@ import numpy as np
 
 from .engine import showdown_share
 from .params import P
+from .response import fold_probability as learned_fold, raise_probability as learned_raise
 
 
 def _clip(x, lo, hi):
     return lo if x < lo else hi if x > hi else x
-
-
-def fold_probability(base, size_frac):
-    """Chance an opponent folds to a bet/raise of `size_frac` x the pot."""
-    scale = _clip(0.60 + 0.80 * size_frac, 0.55, 1.30)
-    return _clip(base * scale, 0.03, 0.90)
 
 
 def realization(v, in_position, k):
@@ -69,11 +64,11 @@ def raise_targets(v):
     return sorted(out)
 
 
-def evaluate_options(v, sim, seats, fold_base, in_position, raise_back=None):
+def evaluate_options(v, sim, seats, tendencies, in_position, rng):
     """EV of each legal action.
 
-    seats:     opponent seats, aligned with the columns of `sim`
-    fold_base: per-opponent base fold probability to a pot-sized-ish bet
+    seats:       opponent seats, aligned with the columns of `sim`
+    tendencies:  per-opponent smoothed fold-to-bet rate (scales the learned response table)
     Returns (ev, equity) where ev maps "fold" / "call" / "check" / ("raise", to)
     to chips relative to folding now.
     """
@@ -93,31 +88,37 @@ def evaluate_options(v, sim, seats, fold_base, in_position, raise_back=None):
 
     opp_stacks = np.array([v.stacks[s] for s in seats], dtype=np.float64)
     opp_bets = np.array([v.street_bets[s] for s in seats], dtype=np.float64)
-    fold_base = np.asarray(fold_base, dtype=np.float64)
+    # one set of random numbers shared by every candidate size keeps the comparison fair
+    u_fold = rng.random(sim.opp.shape)
+    u_raise = rng.random(sim.opp.shape)
     for target in raise_targets(v):
         added = target - v.my_bet
         if added <= 0 or added > stack:
             continue
-        size_frac = added / max(pot, 1)
-        match = np.minimum(np.maximum(target - opp_bets, 0.0), opp_stacks)
+        owed = np.minimum(np.maximum(target - opp_bets, 0.0), opp_stacks)  # chips each opponent must add
+        pot_after = pot + added
         values = []
-        # Fold rates are estimates, so value the raise under the stated rates and
-        # under a pessimistic 60% of them, and keep the worse of the two.
+        # Learned fold rates are an average over the field, so also value the raise assuming
+        # opponents fold less often than that, and keep the worse of the two.
         for trust in (1.0, P["fold_trust"]):
-            fold = np.array([fold_probability(b * trust, size_frac) for b in fold_base])
-            fold = np.where(opp_stacks <= 0, 0.0, fold)  # all-in players cannot fold
-            cont = sim.q >= fold[None, :]
+            fold = np.zeros(sim.opp.shape)
+            again = np.zeros(sim.opp.shape)
+            for i in range(sim.k):
+                if opp_stacks[i] <= 0:
+                    continue  # an all-in player cannot fold
+                ratio = owed[i] / max(pot_after - owed[i], 1.0)
+                fold[:, i] = learned_fold(ratio, sim.pct[:, i], tendencies[i]) * trust
+                again[:, i] = learned_raise(ratio, sim.pct[:, i])
+            cont = u_fold >= fold
             n_cont = cont.sum(axis=1)
-            final_pot = pot + added + (cont * match[None, :]).sum(axis=1)
+            final_pot = pot_after + (cont * owed[None, :]).sum(axis=1)
             share = showdown_share(sim.hero, sim.opp, cont)
             rows = np.where(n_cont == 0, float(pot), share * final_pot - added)
-            if raise_back is not None:
-                # a continuing opponent may re-raise instead of calling; when he does we
-                # keep going only if we really are ahead, otherwise we fold and lose `added`
-                rb = np.asarray(raise_back)[None, :]
-                raiser = cont & (sim.q >= 1.0 - rb)
-                best_raiser = np.where(raiser, sim.opp, -1).max(axis=1)
-                rows = np.where(raiser.any(axis=1) & (sim.hero <= best_raiser), -float(added), rows)
+            # A continuing opponent may re-raise instead of calling. We stay in only if we
+            # really are ahead; otherwise we fold and lose what we put in.
+            raiser = cont & (u_raise < again / np.maximum(1.0 - fold, 1e-6))
+            best_raiser = np.where(raiser, sim.opp, -1).max(axis=1)
+            rows = np.where(raiser.any(axis=1) & (sim.hero <= best_raiser), -float(added), rows)
             values.append(float(rows.mean()))
         ev[("raise", target)] = min(values)
     return ev, equity

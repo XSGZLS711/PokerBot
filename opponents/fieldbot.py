@@ -12,7 +12,7 @@ from macpoker import Bot
 from fieldlib import post_strength, pre_bucket, position_bucket, ratio_bucket, POST_EDGES
 
 _DATA = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "field_data.json")))
-SMOOTH = 6.0  # how many pooled samples a style-specific cell is blended with
+SMOOTH = 6.0  # how many pooled samples a style-specific (or bot-specific) cell is blended with
 
 
 class FieldBot(Bot):
@@ -21,7 +21,7 @@ class FieldBot(Bot):
         self.rng = random.Random()
 
     def _probs(self, key):
-        mine = _DATA["cells"][self.style].get(key, {})
+        mine = _DATA["cells"].get(self.style, {}).get(key, {})
         pooled = _DATA["cells"]["all"].get(key, {})
         n_all = sum(pooled.values())
         n_mine = sum(mine.values())
@@ -33,7 +33,7 @@ class FieldBot(Bot):
 
     def _ratio(self, key, default):
         for st in (self.style, "all"):
-            lst = _DATA["sizes"][st].get(key)
+            lst = _DATA["sizes"].get(st, {}).get(key)
             if lst:
                 return self.rng.choice(lst)
         return default

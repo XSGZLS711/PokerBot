@@ -13,7 +13,7 @@ import os
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-sys.path.insert(0, os.path.join(ROOT, "bot"))
+sys.path.insert(0, os.environ.get("BOT_DIR") or os.path.join(ROOT, "bot"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 from calibrate import true_equity  # noqa: E402

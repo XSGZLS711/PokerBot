@@ -60,6 +60,15 @@ def contexts(path):
 
 def main():
     paths = sys.argv[1:]
+    manifest_path = os.path.join(ROOT, "data", "replays", "manifest.json")
+    manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
+    bot_names = [json.load(open(manifest_path))[os.path.basename(p)[:-5]] if os.path.basename(p)[:-5] in manifest else None
+                 for p in paths]
+    games_per_name = {}
+    for names in bot_names:
+        for nm in names or []:
+            games_per_name[nm] = games_per_name.get(nm, 0) + 1
+    named = {nm for nm, c in games_per_name.items() if c >= 3 and not nm.startswith("MAC Projects")}
     # pass 1: VPIP per (game, bot) to assign styles
     vp = defaultdict(lambda: [0, 0])
     for gi, path in enumerate(paths):
@@ -83,8 +92,9 @@ def main():
     print("styles:", {s: sum(1 for x in style.values() if x == s) for s in ("tight", "std", "loose")})
 
     # pass 2: tallies
-    tally = {st: defaultdict(lambda: defaultdict(float)) for st in ("tight", "std", "loose", "all")}
-    sizes = {st: defaultdict(list) for st in ("tight", "std", "loose", "all")}
+    keys = ("tight", "std", "loose", "all") + tuple(sorted(named))
+    tally = {st: defaultdict(lambda: defaultdict(float)) for st in keys}
+    sizes = {st: defaultdict(list) for st in keys}
     for gi, path in enumerate(paths):
         for (bot, hole, board, street, to_call, pot, my_bet, cur, behind, level, action, amount, n) in contexts(path):
             if street == "preflop":
@@ -97,7 +107,10 @@ def main():
                 facing = ratio_bucket(to_call / max(pot_before - to_call, 1)) if to_call > 0 else 0
                 key = f"post|{street}|{bucket}|{facing}"
                 size = ((amount - my_bet) / pot_before) if action == "raise" else None
-            for st in (style[(gi, bot)], "all"):
+            who = [style[(gi, bot)], "all"]
+            if bot_names[gi] and bot_names[gi][bot] in named:
+                who.append(bot_names[gi][bot])
+            for st in who:
                 tally[st][key][action] += 1
                 if size is not None:
                     sizes[st][key].append(round(size, 2))

@@ -39,20 +39,9 @@ def _last_aggressor(v):
     return last
 
 
-def fold_bases(v, tracker, seats):
-    """Each opponent's base probability of folding to a bet or raise."""
-    raised_now = {seat for street, seat, kind, _ in v.history if street == v.street and kind == "raise"}
-    out = []
-    for s in seats:
-        st = tracker.stats[v.players[s]]
-        if v.board:
-            base = st.fold_to_bet()
-            if s in raised_now:  # he already put money in this street; he is committed
-                base *= P["agg_fold"]
-        else:
-            base = 0.9 * st.fold_to_raise_pre()
-        out.append(base)
-    return out
+def fold_tendencies(v, tracker, seats):
+    """Each opponent's smoothed fold-to-bet rate: scales the learned response table."""
+    return [tracker.stats[v.players[s]].fold_to_bet() for s in seats]
 
 
 def decide_by_ev(v, tracker, rng, seats, n_rows, aggression=1.0, sample=None, runouts=None):
@@ -60,8 +49,7 @@ def decide_by_ev(v, tracker, rng, seats, n_rows, aggression=1.0, sample=None, ru
     pools = opponent_pools(v, tracker, rng, seats, sample, runouts)
     sim = simulate(rng, v.hole, v.board, pools, n_rows)
     in_pos = all(v.in_position(s) for s in seats)
-    raise_back = [tracker.stats[v.players[s]].raise_vs_bet() for s in seats]
-    ev, equity = evaluate_options(v, sim, seats, fold_bases(v, tracker, seats), in_pos, raise_back)
+    ev, equity = evaluate_options(v, sim, seats, fold_tendencies(v, tracker, seats), in_pos, rng)
     margin = (P["margin_rel"] * v.pot + P["margin_abs"]) / max(aggression, 0.2)
     if v.to_call > 0:  # raising over a bet bloats the pot and invites a stronger re-raise
         margin += P["raise_bet_pen"] * v.pot
