@@ -9,6 +9,8 @@ what typical bots do, so a player we have barely seen is treated as average.
 
 from collections import defaultdict
 
+from .params import P
+
 
 def smoothed(num, den, prior, weight):
     """Rate num/den shrunk towards `prior` as if `weight` prior samples existed."""
@@ -34,18 +36,18 @@ class Stats:
 
     # -- preflop --
     def vpip_rate(self):
-        return smoothed(self.vpip, self.pre_hands, 0.38, 6)
+        return smoothed(self.vpip, self.pre_hands, P["prior_vpip"], 6)
 
     def open_rate(self):
         """How often they raise when nobody has raised yet."""
-        return smoothed(self.open_raise, self.open_opp, 0.22, 6)
+        return smoothed(self.open_raise, self.open_opp, P["prior_open"], 6)
 
     def threebet_rate(self):
         """How often they re-raise when facing a raise."""
-        return smoothed(self.vs_raise, self.vs_opp, 0.07, 8)
+        return smoothed(self.vs_raise, self.vs_opp, P["prior_3bet"], 8)
 
     def fold_to_raise_pre(self):
-        return smoothed(self.vs_fold, self.vs_opp, 0.50, 6)
+        return smoothed(self.vs_fold, self.vs_opp, P["prior_fold_pre"], 6)
 
     def fold_to_3bet(self):
         """How often a player who opened folds when someone re-raises him."""
@@ -54,10 +56,10 @@ class Stats:
     # -- postflop --
     def bet_rate(self):
         """How often they bet when checked to."""
-        return smoothed(self.bet, self.bet_opp, 0.40, 6)
+        return smoothed(self.bet, self.bet_opp, P["prior_bet"], 6)
 
     def fold_to_bet(self):
-        return smoothed(self.vsbet_fold, self.vsbet_opp, 0.36, 6)
+        return smoothed(self.vsbet_fold, self.vsbet_opp, P["prior_fold_bet"], 6)
 
     def raise_vs_bet(self):
         return smoothed(self.vsbet_raise, self.vsbet_opp, 0.10, 6)

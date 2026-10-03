@@ -26,7 +26,7 @@ def run(frozen, tune):
         capture_output=True, text=True, env=env, cwd=ROOT).stdout
     per = {}
     for line in out.splitlines():
-        m = re.match(r"^([A-M]) \S+\s+(-?\d+)\s+\d+\s+([\d.]+)", line)
+        m = re.match(r"^([A-R]) \S+\s+(-?\d+)\s+\d+\s+([\d.]+)", line)
         if m:
             per[m.group(1)] = (int(m.group(2)), float(m.group(3)))
     avg = [l for l in out.splitlines() if l.startswith("AVERAGE")][0].split()

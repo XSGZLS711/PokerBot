@@ -32,6 +32,11 @@ TABLES = {
     "K quirky-5": [O("minraiser"), O("donker"), O("trapper"), O("fitfold")],
     "L shove-5": [O("shover"), O("fitfold"), O("trapper"), O("donker")],
     "M equity-5": [O("equitybot"), O("equitybot"), O("eqaggr"), O("eqaggr")],
+    "N field-8": [O("supernit"), O("supernit"), O("nit"), O("maniac100"), O("limper"), O("tag"), O("chartbot")],
+    "O field-8b": [O("supernit"), O("tag"), O("maniac100"), O("lag"), O("limper"), O("eqaggr"), O("nit")],
+    "P real-8": [O("tag"), O("tag"), O("tag"), O("tag"), O("chartbot"), O("chartbot"), O("supernit")],
+    "Q clone-8": [O("field_std")] * 4 + [O("field_tight")] * 2 + [O("field_loose")],
+    "R clone-5": [O("field_std"), O("field_std"), O("field_tight"), O("field_loose")],
     "J wild-6": [O("maniac"), O("bluffer"), O("eqaggr"), O("lag"), "house:random"],
 }
 

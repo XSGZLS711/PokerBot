@@ -7,3 +7,6 @@ dist/
 .env
 .env.*
 !.env.example
+
+# local scratch copies used for A/B experiments
+snapshots/

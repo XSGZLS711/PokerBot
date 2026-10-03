@@ -63,6 +63,8 @@ def decide_by_ev(v, tracker, rng, seats, n_rows, aggression=1.0, sample=None, ru
     raise_back = [tracker.stats[v.players[s]].raise_vs_bet() for s in seats]
     ev, equity = evaluate_options(v, sim, seats, fold_bases(v, tracker, seats), in_pos, raise_back)
     margin = (P["margin_rel"] * v.pot + P["margin_abs"]) / max(aggression, 0.2)
+    if v.to_call > 0:  # raising over a bet bloats the pot and invites a stronger re-raise
+        margin += P["raise_bet_pen"] * v.pot
     if equity < 0.30:  # pure bluffs need a clearer edge, since fold rates are only estimates
         margin *= P["bluff_mult"]
     return pick(v, ev, margin), equity, ev

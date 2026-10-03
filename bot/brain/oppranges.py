@@ -35,7 +35,15 @@ def preflop_actions(history):
 
 
 def preflop_band(v, seat, stats, acts=None):
-    """(lo, hi) preflop percentile band for an opponent."""
+    """(lo, hi) preflop percentile band for an opponent, widened for how loosely real bots pick hands."""
+    lo, hi = _raw_band(v, seat, stats, acts)
+    if hi < 1.0:
+        hi = min(1.0, hi * P["band_widen"] + (P["band_widen"] - 1.0) * 0.03)
+    return lo, hi
+
+
+def _raw_band(v, seat, stats, acts=None):
+    """The band implied directly by the opponent's stats and line."""
     acts = acts if acts is not None else preflop_actions(v.history)
     mine = acts.get(seat, [])
     raises = [a for a in mine if a[0] == "raise"]
@@ -92,7 +100,7 @@ def bet_sizes(v, sb, bb):
 
 def size_multiplier(ratio):
     """Bigger bets come from narrower ranges: <1 for big bets, >1 for small ones."""
-    return _clamp((0.7 / max(ratio, 0.15)) ** P["size_pow"], 0.6, 1.5)
+    return _clamp((P["size_ref"] / max(ratio, 0.15)) ** P["size_pow"], P["size_lo"], P["size_hi"])
 
 
 def postflop_keep(v, seat, stats, sizes=None):

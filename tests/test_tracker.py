@@ -5,6 +5,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "bot"))
 
 from brain.cards import parse  # noqa: E402
+from brain.params import P  # noqa: E402
 from brain.oppranges import preflop_band, preflop_actions, bet_sizes, size_multiplier  # noqa: E402
 from brain.ranges import hand_pct  # noqa: E402
 from brain.tracker import HandTracker  # noqa: E402
@@ -50,7 +51,7 @@ def test_postflop_facing_bet_counters():
 def test_smoothed_rates_start_at_prior_and_move():
     tr = HandTracker()
     start(tr)
-    assert abs(tr.stats[0].fold_to_bet() - 0.36) < 1e-9
+    assert abs(tr.stats[0].fold_to_bet() - P["prior_fold_bet"]) < 1e-9
     for _ in range(30):
         tr.stats[0].vsbet_opp += 1
         tr.stats[0].vsbet_fold += 1
